@@ -4,7 +4,6 @@ import requests
 import pandas as pd
 import matplotlib.pyplot as plt
 from datetime import datetime, timezone, timedelta
-from vnstock.api.quote import Quote  # Import class Quote mới từ vnstock.api
 
 def get_tickers_from_env(env_name, default_list):
     env_val = os.environ.get(env_name)
@@ -69,7 +68,7 @@ def get_stock_prices():
 
     return data
 
-def generate_table_image(data):
+def generate_table_image(data, save_path):
     """Vẽ bảng chứng khoán thành hình ảnh bằng Matplotlib"""
     headers = ["Mã", "Mở", "Cao", "Thấp", "Đóng", "+/-"]
     rows = [item["row_data"] for item in data]
@@ -128,14 +127,22 @@ def generate_table_image(data):
     buf = io.BytesIO()
     # Lưu ảnh sát lề tối đa (pad_inches=0.05)
     plt.savefig(buf, format='png', bbox_inches='tight', pad_inches=0.05)
+
+    # --- LƯU ẢNH RA FILE NẾU CÓ YÊU CẦU ---
+    if save_path:
+        with open(save_path, "wb") as f:
+            f.write(buf.getbuffer())
+
     buf.seek(0)
     plt.close(fig)
-    
+
     return buf
 
 def send_telegram_photo():
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID")
+    is_github_actions = os.environ.get("GITHUB_ACTIONS") == "true"
+    save_path = None if is_github_actions else "output/result.png"
 
     if not bot_token or not chat_id:
         print("Lỗi: Chưa thiết lập TELEGRAM_BOT_TOKEN hoặc TELEGRAM_CHAT_ID!")
@@ -160,7 +167,7 @@ def send_telegram_photo():
         return
 
     # Nếu CÓ DATA -> Tiến hành gen ảnh và gửi qua sendPhoto
-    img_buf = generate_table_image(stock_data)
+    img_buf = generate_table_image(stock_data, save_path)
 
     # Gửi ảnh sang Telegram bằng sendPhoto API
     url_photo = f"https://api.telegram.org/bot{bot_token}/sendPhoto"
